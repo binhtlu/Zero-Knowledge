@@ -39,78 +39,134 @@ export default function ScenariosTab({
 
     if (scId === 'correctness') {
       logToTerminal("\n================================================================");
-      logToTerminal("SCENARIO 1  Correctness  (honest user must be accepted)");
+      logToTerminal("KỊCH BẢN 1: Tính đúng đắn (Người dùng trung thực phải được chấp nhận)");
       logToTerminal("================================================================");
       await delay(300);
 
-      logToTerminal("  Generating identity keys for Alice...");
+      logToTerminal("  Đang tạo cặp khóa định danh cho Alice...");
       const aliceKeys = { secret: aliceSecretX, public: alicePublicY };
-      logToTerminal(`    - Alice Secret x: ${formatBigInt(aliceKeys.secret, 8)}`);
-      logToTerminal(`    - Alice Public y: ${formatBigInt(aliceKeys.public, 8)}`);
+      logToTerminal(`    - Khóa bí mật x của Alice: ${formatBigInt(aliceKeys.secret, 8)}`);
+      logToTerminal(`    - Khóa công khai y của Alice: ${formatBigInt(aliceKeys.public, 8)}`);
       await delay(300);
 
-      logToTerminal("  Running interactive Schnorr session with Alice...");
+      logToTerminal("\n  --- Phần 1: Giao thức Schnorr Tương tác (Interactive) ---");
       // Commitment
       const r = randomBigIntBelow(Q);
       const t = modPow(G, r, P);
+      logToTerminal("  [CLIENT/PHÍA CHỨNG MINH] Bước 1: Tạo cam kết (Commitment - t)");
+      logToTerminal("    Công thức: t = G^r mod P");
+      logToTerminal(`    Thế số: G = ${G}, r = ${formatBigInt(r, 8)}, P = ${formatBigInt(P, 8)}`);
+      logToTerminal(`    Kết quả: t = ${formatBigInt(t, 12)}`);
+      await delay(300);
+
       // Challenge
       const c = randomBigIntBelow(Q);
+      logToTerminal("  [SERVER/PHÍA XÁC THỰC] Bước 2: Gửi thử thách ngẫu nhiên (Challenge - c)");
+      logToTerminal(`    Kết quả: c = ${formatBigInt(c, 12)}`);
+      await delay(300);
+
       // Response
       const s = (r + c * aliceKeys.secret) % Q;
+      logToTerminal("  [CLIENT/PHÍA CHỨNG MINH] Bước 3: Tính phản hồi (Response - s)");
+      logToTerminal("    Công thức: s = (r + c * x) mod Q");
+      logToTerminal(`    Thế số: r = ${formatBigInt(r, 8)}, c = ${formatBigInt(c, 8)}, x = ${formatBigInt(aliceKeys.secret, 8)}, Q = ${formatBigInt(Q, 8)}`);
+      logToTerminal(`    Kết quả: s = ${formatBigInt(s, 12)}`);
+      await delay(300);
+
       // Verification
       const lhs = modPow(G, s, P);
       const rhs = (t * modPow(aliceKeys.public, c, P)) % P;
       const okInteractive = (lhs === rhs);
-      logToTerminal(`    - Interactive session result: honest user accepted -> ${okInteractive ? "True" : "False"}`);
+      logToTerminal("  [SERVER/PHÍA XÁC THỰC] Bước 4: Xác thực kiểm tra");
+      logToTerminal("    Kiểm tra biểu thức: Vế Trái (LHS) == Vế Phải (RHS)");
+      logToTerminal("      Vế Trái (LHS) = G^s mod P");
+      logToTerminal(`        Thế số: G = ${G}, s = ${formatBigInt(s, 8)}, P = ${formatBigInt(P, 8)}`);
+      logToTerminal(`        Kết quả LHS = ${formatBigInt(lhs, 12)}`);
+      logToTerminal("      Vế Phải (RHS) = (t * y^c) mod P");
+      logToTerminal(`        Thế số: t = ${formatBigInt(t, 8)}, y = ${formatBigInt(aliceKeys.public, 8)}, c = ${formatBigInt(c, 8)}, P = ${formatBigInt(P, 8)}`);
+      logToTerminal(`        Kết quả RHS = ${formatBigInt(rhs, 12)}`);
+      logToTerminal(`    Kết quả xác thực: Vế Trái == Vế Phải (${formatBigInt(lhs, 4)} === ${formatBigInt(rhs, 4)}) -> ${okInteractive ? "Đúng (ĐƯỢC CHẤP NHẬN)" : "Sai (BỊ TỪ CHỐI)"}`);
       await delay(300);
 
-      logToTerminal("  Generating non-interactive Fiat-Shamir proof with context 'login-2026'...");
+      logToTerminal("\n  --- Phần 2: Giao thức Phi tương tác Fiat-Shamir (Non-Interactive) ---");
       const r_ni = randomBigIntBelow(Q);
       const t_ni = modPow(G, r_ni, P);
       const c_ni = hashChallenge(G, aliceKeys.public, t_ni, "login-2026");
       const s_ni = (r_ni + c_ni * aliceKeys.secret) % Q;
       
-      logToTerminal("  Verifying non-interactive proof with context 'login-2026'...");
+      logToTerminal("  [CLIENT/PHÍA CHỨNG MINH] Tạo Bằng Chứng (Proof):");
+      logToTerminal("    1. Cam kết: t_ni = G^r_ni mod P");
+      logToTerminal(`       Thế số: G = ${G}, r_ni = ${formatBigInt(r_ni, 8)}`);
+      logToTerminal(`       Kết quả t_ni = ${formatBigInt(t_ni, 12)}`);
+      logToTerminal("    2. Thử thách: c_ni = Hash(G || y || t_ni || ngữ cảnh) mod Q");
+      logToTerminal(`       Thế số: y = ${formatBigInt(aliceKeys.public, 8)}, ngữ cảnh = 'login-2026'`);
+      logToTerminal(`       Kết quả c_ni = ${formatBigInt(c_ni, 12)}`);
+      logToTerminal("    3. Phản hồi: s_ni = (r_ni + c_ni * x) mod Q");
+      logToTerminal(`       Thế số: x = ${formatBigInt(aliceKeys.secret, 8)}`);
+      logToTerminal(`       Kết quả s_ni = ${formatBigInt(s_ni, 12)}`);
+      await delay(300);
+      
+      logToTerminal("  [SERVER/PHÍA XÁC THỰC] Xác thực Bằng Chứng:");
       const expectedC = hashChallenge(G, aliceKeys.public, t_ni, "login-2026");
       const checkLHS = modPow(G, s_ni, P);
       const checkRHS = (t_ni * modPow(aliceKeys.public, expectedC, P)) % P;
       const okNI = (expectedC === c_ni && checkLHS === checkRHS);
-      logToTerminal(`    - Non-interactive proof verification result: honest user accepted -> ${okNI ? "True" : "False"}`);
+
+      logToTerminal("    1. Tính toán lại thử thách: expectedC = Hash(G || y || t_ni || ngữ cảnh) mod Q");
+      logToTerminal(`       Kết quả expectedC = ${formatBigInt(expectedC, 12)}`);
+      logToTerminal(`       Trùng khớp Thử thách: expectedC == c_ni (${formatBigInt(expectedC, 4)} == ${formatBigInt(c_ni, 4)}) -> ${expectedC === c_ni ? "Khớp" : "Không khớp"}`);
+      logToTerminal("    2. Phương trình xác thực: Vế Trái (LHS) == Vế Phải (RHS)");
+      logToTerminal(`       LHS = G^s_ni mod P = ${formatBigInt(checkLHS, 12)}`);
+      logToTerminal(`       RHS = (t_ni * y^expectedC) mod P = ${formatBigInt(checkRHS, 12)}`);
+      logToTerminal(`       Trùng khớp Phương trình: Vế Trái == Vế Phải (${formatBigInt(checkLHS, 4)} == ${formatBigInt(checkRHS, 4)}) -> ${checkLHS === checkRHS ? "Khớp" : "Không khớp"}`);
+      logToTerminal(`    Kết quả xác thực bằng chứng phi tương tác -> ${okNI ? "Đúng (ĐƯỢC CHẤP NHẬN)" : "Sai (BỊ TỪ CHỐI)"}`);
       
       if (okInteractive && okNI) {
-        logToTerminal("  ✓ Test Correctness: PASSED");
+        logToTerminal("  ✓ Kiểm tra tính đúng đắn: THÀNH CÔNG");
       } else {
-        logToTerminal("  ✗ Test Correctness: FAILED");
+        logToTerminal("  ✗ Kiểm tra tính đúng đắn: THẤT BẠI");
       }
     } 
     
     else if (scId === 'impersonation') {
       logToTerminal("\n================================================================");
-      logToTerminal("SCENARIO 2  Soundness  (attacker without the secret key)");
+      logToTerminal("KỊCH BẢN 2: Tính vững chắc (Soundness - Kẻ tấn công không có khóa bí mật)");
       logToTerminal("================================================================");
       await delay(300);
 
-      logToTerminal("  Alice (Target) and Mallory (Attacker) register their keys...");
-      logToTerminal(`    - Alice Public Key: ${formatBigInt(alicePublicY, 8)}`);
-      logToTerminal(`    - Mallory Private Key: ${formatBigInt(mallorySecretX, 8)}`);
+      logToTerminal("  Alice (Mục tiêu) và Mallory (Kẻ tấn công) đăng ký khóa của họ...");
+      logToTerminal(`    - Khóa công khai Alice y_Alice: ${formatBigInt(alicePublicY, 8)}`);
+      logToTerminal(`    - Khóa bí mật Mallory x_Mallory: ${formatBigInt(mallorySecretX, 8)}`);
       await delay(300);
 
-      logToTerminal("  Mallory tries to authenticate AS Alice using her own wrong secret key...");
+      logToTerminal("\n  --- Phần 1: Mallory cố gắng ký bằng khóa bí mật x_Mallory của chính mình ---");
       const r_ni = randomBigIntBelow(Q);
       const t_ni = modPow(G, r_ni, P);
-      // Mallory tries to hash with Alice's public key but signs with her own secret key
+      // Mallory cố băm với khóa công khai của Alice nhưng lại ký bằng khóa bí mật của chính mình
       const c_ni = hashChallenge(G, alicePublicY, t_ni, "login-2026");
-      const s_ni = (r_ni + c_ni * mallorySecretX) % Q; // Mallory signs!
+      const s_ni = (r_ni + c_ni * mallorySecretX) % Q; // Mallory ký!
       
       const expectedC = hashChallenge(G, alicePublicY, t_ni, "login-2026");
       const checkLHS = modPow(G, s_ni, P);
       const checkRHS = (t_ni * modPow(alicePublicY, expectedC, P)) % P;
       const okImpersonate = (expectedC === c_ni && checkLHS === checkRHS);
       
-      logToTerminal(`    - Impersonation with wrong secret accepted? -> ${okImpersonate ? "True (FAILED SECURITY)" : "False (SUCCESS)"}`);
+      logToTerminal("  [MALLORY (Client)] Tạo bằng chứng giả mạo nhắm vào danh tính Alice:");
+      logToTerminal(`    - Cam kết t_ni: ${formatBigInt(t_ni, 12)}`);
+      logToTerminal(`    - Thử thách c_ni: ${formatBigInt(c_ni, 12)}`);
+      logToTerminal("    - Phản hồi s_ni = (r_ni + c_ni * x_Mallory) mod Q");
+      logToTerminal(`      Kết quả s_ni = ${formatBigInt(s_ni, 12)}`);
       await delay(300);
 
-      logToTerminal("  Mallory guesses a response 's' at random in an interactive session...");
+      logToTerminal("  [SERVER/PHÍA XÁC THỰC] Xác thực bằng chứng của Mallory đối với y_Alice:");
+      logToTerminal(`    - expectedC = Hash(G || y_Alice || t_ni || ngữ cảnh) = ${formatBigInt(expectedC, 12)}`);
+      logToTerminal(`    - LHS = G^s_ni mod P = ${formatBigInt(checkLHS, 12)}`);
+      logToTerminal(`    - RHS = (t_ni * y_Alice^expectedC) mod P = ${formatBigInt(checkRHS, 12)}`);
+      logToTerminal(`    - Trùng khớp Phương trình: Vế Trái == Vế Phải (${formatBigInt(checkLHS, 4)} == ${formatBigInt(checkRHS, 4)}) -> ${checkLHS === checkRHS ? "Khớp" : "Không khớp"}`);
+      logToTerminal(`    Chấp nhận giả mạo danh tính? -> ${okImpersonate ? "Đúng (LỖI BẢO MẬT)" : "Sai (THÀNH CÔNG: BỊ TỪ CHỐI)"}`);
+      await delay(300);
+
+      logToTerminal("\n  --- Phần 2: Mallory đoán ngẫu nhiên giá trị phản hồi 's' ---");
       const proverCommit = modPow(G, randomBigIntBelow(Q), P);
       const verifierChallenge = randomBigIntBelow(Q);
       const randomGuessS = randomBigIntBelow(Q); // Random s guess
@@ -118,132 +174,194 @@ export default function ScenariosTab({
       const guessLHS = modPow(G, randomGuessS, P);
       const guessRHS = (proverCommit * modPow(alicePublicY, verifierChallenge, P)) % P;
       const okGuess = (guessLHS === guessRHS);
-      logToTerminal(`    - Random-response forgery accepted? -> ${okGuess ? "True (FAILED SECURITY)" : "False (SUCCESS)"}`);
+
+      logToTerminal("  [MALLORY (Client)] Đoán các giá trị ngẫu nhiên:");
+      logToTerminal(`    - Cam kết t: ${formatBigInt(proverCommit, 12)}`);
+      logToTerminal(`    - Phản hồi s: ${formatBigInt(randomGuessS, 12)}`);
+      logToTerminal("  [SERVER/PHÍA XÁC THỰC] Thử thách & Xác thực của Server:");
+      logToTerminal(`    - Thử thách c: ${formatBigInt(verifierChallenge, 12)}`);
+      logToTerminal(`    - LHS = G^s mod P = ${formatBigInt(guessLHS, 12)}`);
+      logToTerminal(`    - RHS = (t * y_Alice^c) mod P = ${formatBigInt(guessRHS, 12)}`);
+      logToTerminal(`    - Trùng khớp Phương trình: Vế Trái == Vế Phải -> ${okGuess ? "Đúng (LỖI BẢO MẬT)" : "Sai (THÀNH CÔNG: BỊ TỪ CHỐI)"}`);
 
       if (!okImpersonate && !okGuess) {
-        logToTerminal("  ✓ Test Soundness: PASSED (Attacker blocked)");
+        logToTerminal("  ✓ Kiểm tra tính vững chắc: THÀNH CÔNG (Đã chặn kẻ giả mạo)");
       } else {
-        logToTerminal("  ✗ Test Soundness: FAILED (Attacker breached)");
+        logToTerminal("  ✗ Kiểm tra tính vững chắc: THẤT BẠI (Lỗ hổng bảo mật)");
       }
     } 
     
     else if (scId === 'replay') {
       logToTerminal("\n================================================================");
-      logToTerminal("SCENARIO 3  Replay resistance  (context / nonce binding)");
+      logToTerminal("KỊCH BẢN 3: Kháng phát lại (Ràng buộc ngữ cảnh / Nonce)");
       logToTerminal("================================================================");
       await delay(300);
 
-      logToTerminal("  Alice signs proof for session A (context: 'session-AAA')...");
+      logToTerminal("  Alice ký xác nhận bằng chứng cho phiên A (ngữ cảnh: 'session-AAA')...");
       const r_ni = randomBigIntBelow(Q);
       const t_ni = modPow(G, r_ni, P);
       const c_ni = hashChallenge(G, alicePublicY, t_ni, "session-AAA");
       const s_ni = (r_ni + c_ni * aliceSecretX) % Q;
       
-      logToTerminal("  Mallory intercepting and replaying Alice's proof against session B (context: 'session-BBB')...");
-      const expectedC_B = hashChallenge(G, alicePublicY, t_ni, "session-BBB");
-      // Server checks if provided c_ni is equal to expectedC_B AND equation holds
-      const checkLHS = modPow(G, s_ni, P);
-      const checkRHS = (t_ni * modPow(alicePublicY, c_ni, P)) % P; // Alice's old challenge
-      const replayOK = (expectedC_B === c_ni && checkLHS === checkRHS);
-      logToTerminal(`    - Proof from session A accepted in session B? -> ${replayOK ? "True (FAILED SECURITY)" : "False (SUCCESS)"}`);
+      logToTerminal("  [ALICE (Client)] Tạo bằng chứng cho Phiên A (ngữ cảnh = 'session-AAA'):");
+      logToTerminal(`    - Bằng chứng A: { t: ${formatBigInt(t_ni, 8)}, c: ${formatBigInt(c_ni, 8)}, s: ${formatBigInt(s_ni, 8)} }`);
       await delay(300);
 
-      logToTerminal("  Verifier verifies the same proof in its original session A (context: 'session-AAA')...");
+      logToTerminal("  Mallory chặn và phát lại bằng chứng A của Alice cho phiên B (ngữ cảnh: 'session-BBB')...");
+      const expectedC_B = hashChallenge(G, alicePublicY, t_ni, "session-BBB");
+      // Server kiểm tra xem c_ni gửi lên có khớp với expectedC_B hay không và phương trình xác thực có thỏa mãn không
+      const checkLHS = modPow(G, s_ni, P);
+      const checkRHS = (t_ni * modPow(alicePublicY, c_ni, P)) % P; // Thử thách cũ của Alice
+      const replayOK = (expectedC_B === c_ni && checkLHS === checkRHS);
+
+      logToTerminal("  [SERVER/PHÍA XÁC THỰC] Xác thực bằng chứng phát lại trong Phiên B:");
+      logToTerminal("    1. Thử thách mong đợi cho Phiên B:");
+      logToTerminal("       expectedC_B = Hash(G || y_Alice || t_ni || 'session-BBB') mod Q");
+      logToTerminal(`       Kết quả expectedC_B = ${formatBigInt(expectedC_B, 12)}`);
+      logToTerminal(`    2. Trùng khớp Thử thách: expectedC_B == c_ni (${formatBigInt(expectedC_B, 4)} == ${formatBigInt(c_ni, 4)}) -> ${expectedC_B === c_ni ? "Khớp" : "Không khớp (BỊ TỪ CHỐI)"}`);
+      logToTerminal("    3. Phương trình xác thực: Vế Trái == Vế Phải");
+      logToTerminal(`       LHS = G^s_ni mod P = ${formatBigInt(checkLHS, 12)}`);
+      logToTerminal(`       RHS = (t_ni * y_Alice^c_ni) mod P = ${formatBigInt(checkRHS, 12)}`);
+      logToTerminal(`       Trùng khớp Phương trình: Vế Trái == Vế Phải (${formatBigInt(checkLHS, 4)} == ${formatBigInt(checkRHS, 4)}) -> ${checkLHS === checkRHS ? "Khớp" : "Không khớp"}`);
+      logToTerminal(`    Kết quả xác thực: Chấp nhận bằng chứng phát lại ở Phiên B? -> ${replayOK ? "Đúng (LỖI BẢO MẬT)" : "Sai (THÀNH CÔNG: BỊ TỪ CHỐI)"}`);
+      await delay(300);
+
+      logToTerminal("  Phía xác thực kiểm tra chính bằng chứng đó trong phiên gốc A (ngữ cảnh: 'session-AAA')...");
       const expectedC_A = hashChallenge(G, alicePublicY, t_ni, "session-AAA");
       const sameOK = (expectedC_A === c_ni && checkLHS === (t_ni * modPow(alicePublicY, expectedC_A, P)) % P);
-      logToTerminal(`    - Same proof accepted in its own session?     -> ${sameOK ? "True (SUCCESS)" : "False (FAILED)"}`);
+
+      logToTerminal("  [SERVER/PHÍA XÁC THỰC] Xác thực bằng chứng trong Phiên gốc A (ngữ cảnh = 'session-AAA'):");
+      logToTerminal("    1. expectedC_A = Hash(G || y_Alice || t_ni || 'session-AAA') mod Q");
+      logToTerminal(`       Kết quả expectedC_A = ${formatBigInt(expectedC_A, 12)}`);
+      logToTerminal(`       Trùng khớp Thử thách: expectedC_A == c_ni (${formatBigInt(expectedC_A, 4)} == ${formatBigInt(c_ni, 4)}) -> ${expectedC_A === c_ni ? "Khớp" : "Không khớp"}`);
+      logToTerminal(`    Kết quả xác thực: Chấp nhận bằng chứng trong Phiên gốc A? -> ${sameOK ? "Đúng (THÀNH CÔNG)" : "Sai (THẤT BẠI)"}`);
 
       if (!replayOK && sameOK) {
-        logToTerminal("  ✓ Test Replay Resistance: PASSED");
+        logToTerminal("  ✓ Kiểm tra kháng phát lại: THÀNH CÔNG");
       } else {
-        logToTerminal("  ✗ Test Replay Resistance: FAILED");
+        logToTerminal("  ✗ Kiểm tra kháng phát lại: THẤT BẠI");
       }
     } 
     
     else if (scId === 'tampering') {
       logToTerminal("\n================================================================");
-      logToTerminal("SCENARIO 4  Tamper resistance  (modified proof fields)");
+      logToTerminal("KỊCH BẢN 4: Kháng sửa đổi (Sửa đổi các trường bằng chứng)");
       logToTerminal("================================================================");
       await delay(300);
 
-      logToTerminal("  Alice generates a valid non-interactive proof with context 'login'...");
+      logToTerminal("  Alice tạo một bằng chứng phi tương tác hợp lệ với ngữ cảnh 'login'...");
       const r = randomBigIntBelow(Q);
       const t = modPow(G, r, P);
       const c = hashChallenge(G, alicePublicY, t, "login");
       const s = (r + c * aliceSecretX) % Q;
-      logToTerminal(`    - Valid Proof: { t: ${formatBigInt(t, 4)}, c: ${formatBigInt(c, 4)}, s: ${formatBigInt(s, 4)} }`);
+      
+      logToTerminal("  [ALICE (Client)] Tạo một bằng chứng hợp lệ:");
+      logToTerminal(`    - Bằng chứng hợp lệ: { t: ${formatBigInt(t, 8)}, c: ${formatBigInt(c, 8)}, s: ${formatBigInt(s, 8)} }`);
       await delay(300);
 
-      logToTerminal("  Test 4.1: Tampering response s' = s + 1 mod q...");
+      logToTerminal("  Thử nghiệm 4.1: Sửa đổi giá trị phản hồi s' = s + 1 mod Q...");
       const badS = (s + 1n) % Q;
       const r1 = (hashChallenge(G, alicePublicY, t, "login") === c) && (modPow(G, badS, P) === (t * modPow(alicePublicY, c, P)) % P);
-      logToTerminal(`    - Tampered response accepted?                  -> ${r1 ? "True" : "False"}`);
-      await delay(200);
+      logToTerminal(`    - Giá trị lỗi s': ${formatBigInt(badS, 12)}`);
+      logToTerminal(`    - LHS = G^s' mod P = ${formatBigInt(modPow(G, badS, P), 12)}`);
+      logToTerminal(`    - RHS = (t * y^c) mod P = ${formatBigInt((t * modPow(alicePublicY, c, P)) % P, 12)}`);
+      logToTerminal(`    - Chấp nhận phản hồi bị sửa đổi? -> ${r1 ? "Đúng" : "Sai"}`);
+      await delay(300);
 
-      logToTerminal("  Test 4.2: Tampering commitment t' = t + 1 mod p...");
+      logToTerminal("  Thử nghiệm 4.2: Sửa đổi giá trị cam kết t' = t + 1 mod P...");
       const badT = (t + 1n) % P;
       const expectedC_badT = hashChallenge(G, alicePublicY, badT, "login");
       const r2 = (expectedC_badT === c) && (modPow(G, s, P) === (badT * modPow(alicePublicY, c, P)) % P);
-      logToTerminal(`    - Tampered commitment accepted?                -> ${r2 ? "True" : "False"}`);
-      await delay(200);
+      logToTerminal(`    - Giá trị lỗi t': ${formatBigInt(badT, 12)}`);
+      logToTerminal(`    - expectedC_badT = Hash(G || y || t' || 'login') = ${formatBigInt(expectedC_badT, 12)}`);
+      logToTerminal(`    - LHS = G^s mod P = ${formatBigInt(modPow(G, s, P), 12)}`);
+      logToTerminal(`    - RHS = (t' * y^c) mod P = ${formatBigInt((badT * modPow(alicePublicY, c, P)) % P, 12)}`);
+      logToTerminal(`    - Chấp nhận cam kết bị sửa đổi? -> ${r2 ? "Đúng" : "Sai"}`);
+      await delay(300);
 
-      logToTerminal("  Test 4.3: Tampering challenge c' = c + 1 mod q...");
+      logToTerminal("  Thử nghiệm 4.3: Sửa đổi giá trị thử thách c' = c + 1 mod Q...");
       const badC = (c + 1n) % Q;
       const r3 = (hashChallenge(G, alicePublicY, t, "login") === badC) && (modPow(G, s, P) === (t * modPow(alicePublicY, badC, P)) % P);
-      logToTerminal(`    - Tampered challenge accepted?                 -> ${r3 ? "True" : "False"}`);
+      logToTerminal(`    - Giá trị lỗi c': ${formatBigInt(badC, 12)}`);
+      logToTerminal(`    - expectedC = Hash(G || y || t || 'login') = ${formatBigInt(hashChallenge(G, alicePublicY, t, "login"), 12)}`);
+      logToTerminal(`    - LHS = G^s mod P = ${formatBigInt(modPow(G, s, P), 12)}`);
+      logToTerminal(`    - RHS = (t * y^c') mod P = ${formatBigInt((t * modPow(alicePublicY, badC, P)) % P, 12)}`);
+      logToTerminal(`    - Chấp nhận thử thách bị sửa đổi? -> ${r3 ? "Đúng" : "Sai"}`);
 
       if (!r1 && !r2 && !r3) {
-        logToTerminal("  ✓ Test Tamper Resistance: PASSED");
+        logToTerminal("  ✓ Kiểm tra kháng sửa đổi: THÀNH CÔNG");
       } else {
-        logToTerminal("  ✗ Test Tamper Resistance: FAILED");
+        logToTerminal("  ✗ Kiểm tra kháng sửa đổi: THẤT BẠI");
       }
     } 
     
     else if (scId === 'zero_knowledge') {
       logToTerminal("\n================================================================");
-      logToTerminal("SCENARIO 5  Zero-knowledge  (simulated transcripts verify)");
+      logToTerminal("KỊCH BẢN 5: Không tiết lộ tri thức (Hội thoại giả lập được xác thực thành công)");
       logToTerminal("================================================================");
       await delay(300);
 
-      logToTerminal("  Simulator is run WITHOUT the secret key x.");
-      logToTerminal("  Targeting Alice's Public Key y = " + formatBigInt(alicePublicY, 12));
-      logToTerminal("  Generating transcripts {t_sim, c_sim, s_sim} by choosing random c, s first...");
+      logToTerminal("  Bộ mô phỏng (Simulator) chạy mà KHÔNG CẦN biết khóa bí mật x.");
+      logToTerminal("  Nhắm mục tiêu vào Khóa công khai y của Alice = " + formatBigInt(alicePublicY, 12));
+      logToTerminal("  Tạo bản ghi hội thoại {t_sim, c_sim, s_sim} bằng cách chọn ngẫu nhiên c, s trước...");
+      await delay(300);
+
+      // Chạy thử mẫu (Demo)
+      const demo_c = randomBigIntBelow(Q);
+      const demo_s = randomBigIntBelow(Q);
+      const demo_y_inv_c = modPow(alicePublicY, Q - demo_c, P);
+      const demo_t = (modPow(G, demo_s, P) * demo_y_inv_c) % P;
+      const demo_lhs = modPow(G, demo_s, P);
+      const demo_rhs = (demo_t * modPow(alicePublicY, demo_c, P)) % P;
+      
+      logToTerminal("  [SIMULATOR] Tạo hội thoại mẫu (Demo Transcript) không dùng x:");
+      logToTerminal("    1. Chọn ngẫu nhiên c_sim, s_sim:");
+      logToTerminal(`       c_sim = ${formatBigInt(demo_c, 12)}`);
+      logToTerminal(`       s_sim = ${formatBigInt(demo_s, 12)}`);
+      logToTerminal("    2. Tính ngược lại cam kết t_sim:");
+      logToTerminal("       t_sim = G^s_sim * y^(-c_sim) mod P = G^s_sim * y^(Q - c_sim) mod P");
+      logToTerminal(`       Thế số: y^(Q - c_sim) mod P = ${formatBigInt(demo_y_inv_c, 12)}`);
+      logToTerminal(`       Kết quả t_sim = ${formatBigInt(demo_t, 12)}`);
+      logToTerminal("    3. Phía xác thực (Server) kiểm tra hội thoại giả lập:");
+      logToTerminal(`       LHS = G^s_sim mod P = ${formatBigInt(demo_lhs, 12)}`);
+      logToTerminal(`       RHS = (t_sim * y^c_sim) mod P = ${formatBigInt(demo_rhs, 12)}`);
+      logToTerminal(`       Xác thực: LHS == RHS (${formatBigInt(demo_lhs, 4)} == ${formatBigInt(demo_rhs, 4)}) -> ${demo_lhs === demo_rhs ? "Khớp" : "Không khớp"}`);
       await delay(300);
 
       let passed = 0;
       const trials = 100;
-      logToTerminal(`  Running ${trials} simulation tests...`);
+      logToTerminal(`  Đang chạy ${trials} thử nghiệm giả lập...`);
       
       for (let i = 0; i < trials; i++) {
-        // Choose random c, s
+        // Chọn random c, s
         const c_sim = randomBigIntBelow(Q);
         const s_sim = randomBigIntBelow(Q);
-        // Compute t_sim = g^s * y^(-c) mod p
-        // In QR subgroup of prime order q, y^(-c) = y^(q-c) mod p
+        // Tính t_sim = g^s * y^(-c) mod p
+        // Trong nhóm con QR cấp nguyên tố q, y^(-c) = y^(q-c) mod p
         const y_inv_c = modPow(alicePublicY, Q - c_sim, P);
         const t_sim = (modPow(G, s_sim, P) * y_inv_c) % P;
 
-        // Verify equation: g^s == t * y^c mod p
+        // Kiểm tra phương trình xác thực: g^s == t * y^c mod p
         const lhs = modPow(G, s_sim, P);
         const rhs = (t_sim * modPow(alicePublicY, c_sim, P)) % P;
         if (lhs === rhs) {
           passed++;
         }
 
-        // Yield to main thread every 5 iterations to keep UI responsive
+        // Tạm giải phóng luồng chính mỗi 5 vòng lặp để tránh treo UI
         if (i % 5 === 0) {
           await delay(0);
         }
       }
 
-      logToTerminal(`    - Simulated transcripts (no secret) verifying: ${passed}/${trials}`);
-      logToTerminal("    -> A transcript indistinguishable from a real one can be");
-      logToTerminal("       produced without x; therefore real transcripts leak no x.");
+      logToTerminal(`    - Kết quả xác thực hội thoại giả lập (không biết x): ${passed}/${trials}`);
+      logToTerminal("    -> Hội thoại giả lập giống hệt hội thoại thực được tạo ra hoàn toàn không cần x;");
+      logToTerminal("       chứng minh hội thoại thực không rò rỉ bất kỳ thông tin nào về khóa bí mật x.");
 
       if (passed === trials) {
-        logToTerminal("  ✓ Zero-Knowledge simulator validation: PASSED");
+        logToTerminal("  ✓ Xác thực bộ mô phỏng Không tiết lộ tri thức: THÀNH CÔNG");
       } else {
-        logToTerminal("  ✗ Zero-Knowledge simulator validation: FAILED");
+        logToTerminal("  ✗ Xác thực bộ mô phỏng Không tiết lộ tri thức: THẤT BẠI");
       }
     }
 
